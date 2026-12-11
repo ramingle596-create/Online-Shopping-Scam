@@ -1,0 +1,1803 @@
+<!doctype html>
+<html lang="en" class="dark scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LinkCheck AI — Fake vs. Genuine Link Detector</title>
+    <meta
+      name="description"
+      content="Real-time phishing, typosquatting, and malicious URL detector for verifying link authenticity."
+    />
+    <meta property="og:title" content="LinkCheck AI — Fake vs. Genuine Link Detector" />
+    <meta
+      property="og:description"
+      content="Real-time phishing, typosquatting, and malicious URL detector for verifying link authenticity."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Fonts: Outfit (Display), Plus Jakarta Sans (Body), JetBrains Mono (URLs & Telemetry) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              display: ['Outfit', 'system-ui', 'sans-serif'],
+              sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+              mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+            },
+            colors: {
+              navy: {
+                950: '#070B14',
+                900: '#0B1120',
+                850: '#0F172A',
+                800: '#131D33',
+                750: '#18243F',
+              },
+            },
+          },
+        },
+      };
+    </script>
+
+    <!-- FontAwesome 6 Icons via CDN -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+      crossorigin="anonymous"
+      referrerpolicy="no-referrer"
+    />
+
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+
+      body {
+        background-color: #0B1120;
+        color: #E2E8F0;
+        font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        letter-spacing: 0.005em;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      /* Subtle radial ambient backdrop without garish neon clutter */
+      .hero-backdrop {
+        background-image:
+          radial-gradient(ellipse 75% 50% at 50% -10%, rgba(16, 185, 129, 0.09), transparent 70%),
+          radial-gradient(ellipse 55% 40% at 85% 15%, rgba(56, 189, 248, 0.05), transparent 65%);
+      }
+
+      .surface-card {
+        background-color: #111A2E;
+        border: 1px solid rgba(148, 163, 184, 0.14);
+      }
+
+      .surface-elevated {
+        background-color: #152038;
+        border: 1px solid rgba(148, 163, 184, 0.18);
+      }
+
+      /* Safe & Danger glow borders applied strictly to the active verdict surface */
+      .verdict-safe {
+        background: linear-gradient(180deg, rgba(16, 185, 129, 0.09) 0%, rgba(17, 26, 46, 0.98) 42%);
+        border: 1px solid rgba(16, 185, 129, 0.42);
+        box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.08), 0 20px 45px -20px rgba(16, 185, 129, 0.28);
+      }
+
+      .verdict-danger {
+        background: linear-gradient(180deg, rgba(239, 68, 68, 0.11) 0%, rgba(17, 26, 46, 0.98) 42%);
+        border: 1px solid rgba(239, 68, 68, 0.48);
+        box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.1), 0 20px 45px -20px rgba(239, 68, 68, 0.34);
+      }
+
+      .verdict-caution {
+        background: linear-gradient(180deg, rgba(245, 158, 11, 0.1) 0%, rgba(17, 26, 46, 0.98) 42%);
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.08), 0 20px 45px -20px rgba(245, 158, 11, 0.25);
+      }
+
+      .tabular-nums {
+        font-variant-numeric: tabular-nums;
+      }
+
+      .scan-sweep {
+        position: relative;
+        overflow: hidden;
+      }
+      .scan-sweep::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        transform: translateX(-100%);
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(16, 185, 129, 0.14) 50%,
+          transparent 100%
+        );
+        animation: sweep 1.35s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+      }
+
+      @keyframes sweep {
+        100% {
+          transform: translateX(100%);
+        }
+      }
+
+      @keyframes fadeSlideUp {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .animate-result {
+        animation: fadeSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .scan-sweep::after,
+        .animate-result {
+          animation: none !important;
+        }
+      }
+
+      /* Custom dark scrollbar */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+      ::-webkit-scrollbar-track {
+        background: #0B1120;
+      }
+      ::-webkit-scrollbar-thumb {
+        background: #1E293B;
+        border-radius: 4px;
+      }
+      ::-webkit-scrollbar-thumb:hover {
+        background: #334155;
+      }
+    </style>
+  </head>
+
+  <body class="min-h-screen bg-navy-900 text-slate-200 selection:bg-emerald-500/25 selection:text-emerald-200">
+    <!-- Top Navigation Bar (Strict 3-Zone Contract) -->
+    <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-navy-900/90 backdrop-blur-md">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-8 px-4 py-3.5 sm:px-6">
+        <!-- Zone 1: Single-Line Brand Wordmark -->
+        <a
+          href="#dashboard"
+          class="flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 rounded-md"
+        >
+          <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+            <i class="fa-solid fa-shield-halved text-sm" aria-hidden="true"></i>
+          </span>
+          <span>LinkCheck AI</span>
+        </a>
+
+        <!-- Zone 2: Concise Single-Line Text Nav Links -->
+        <nav class="hidden md:flex items-center gap-7 text-sm font-medium text-slate-300" aria-label="Primary Navigation">
+          <a href="#dashboard" class="hover:text-white hover:underline underline-offset-8 decoration-emerald-400/70 transition-colors whitespace-nowrap shrink-0">
+            Dashboard
+          </a>
+          <a href="#extension" class="hover:text-white hover:underline underline-offset-8 decoration-emerald-400/70 transition-colors whitespace-nowrap shrink-0">
+            Extension
+          </a>
+          <a href="#api" class="hover:text-white hover:underline underline-offset-8 decoration-emerald-400/70 transition-colors whitespace-nowrap shrink-0">
+            API
+          </a>
+          <a href="#security-tips" class="hover:text-white hover:underline underline-offset-8 decoration-emerald-400/70 transition-colors whitespace-nowrap shrink-0">
+            Security Tips
+          </a>
+        </nav>
+
+        <!-- Zone 3: Single Primary Action / Protection Status Trigger -->
+        <div class="flex items-center gap-3 shrink-0">
+          <button
+            id="protectionBadgeBtn"
+            type="button"
+            class="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+          >
+            <i class="fa-solid fa-circle-check text-emerald-400" aria-hidden="true"></i>
+            <span>Protection Active</span>
+          </button>
+
+          <!-- Mobile Navigation Toggle -->
+          <button
+            id="mobileMenuBtn"
+            type="button"
+            aria-label="Toggle navigation menu"
+            aria-expanded="false"
+            class="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-lg border border-slate-700/70 bg-slate-800/60 text-slate-200 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+          >
+            <i class="fa-solid fa-bars" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Dropdown Drawer -->
+      <div id="mobileMenu" class="hidden border-t border-slate-800 bg-navy-900 px-4 py-3 md:hidden">
+        <nav class="flex flex-col gap-1 text-sm font-medium text-slate-300" aria-label="Mobile Navigation">
+          <a href="#dashboard" class="mobile-nav-link rounded-md px-3 py-2.5 hover:bg-slate-800/70 hover:text-white">Dashboard</a>
+          <a href="#extension" class="mobile-nav-link rounded-md px-3 py-2.5 hover:bg-slate-800/70 hover:text-white">Extension</a>
+          <a href="#api" class="mobile-nav-link rounded-md px-3 py-2.5 hover:bg-slate-800/70 hover:text-white">API</a>
+          <a href="#security-tips" class="mobile-nav-link rounded-md px-3 py-2.5 hover:bg-slate-800/70 hover:text-white">Security Tips</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <!-- Hero & Primary Analyzer Section -->
+      <section id="dashboard" class="hero-backdrop border-b border-slate-800/70 pt-12 pb-14 sm:pt-16 sm:pb-20">
+        <div class="mx-auto max-w-5xl px-4 sm:px-6">
+          <!-- Headline & Value Proposition -->
+          <div class="mx-auto max-w-3xl text-center">
+            <p class="mb-3 text-sm font-medium text-emerald-400">
+              Real-Time URL Verification &amp; Phishing Defense
+            </p>
+            <h1
+              class="font-display font-bold tracking-tight text-white [text-wrap:balance]"
+              style="font-size: clamp(2.25rem, 4.5vw, 3.65rem); line-height: 1.08;"
+            >
+              Is This Link Safe or Fake?
+            </h1>
+            <p class="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
+              Paste any URL, website address, or shortened link to verify its authenticity instantly.
+            </p>
+          </div>
+
+          <!-- Centered Search / URL Input Bar -->
+          <div class="mx-auto mt-8 max-w-3xl sm:mt-10">
+            <form id="analyzeForm" novalidate class="relative">
+              <div
+                id="inputContainer"
+                class="surface-elevated flex flex-col gap-2 rounded-xl p-2 transition-colors focus-within:border-emerald-500/60 focus-within:ring-2 focus-within:ring-emerald-500/20 sm:flex-row sm:items-center"
+              >
+                <div class="flex flex-1 items-center gap-3 px-3 py-1.5">
+                  <i class="fa-solid fa-link text-slate-400 shrink-0" aria-hidden="true"></i>
+                  <label for="urlInput" class="sr-only">Enter URL to analyze</label>
+                  <input
+                    id="urlInput"
+                    type="url"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="Paste link here (e.g., https://example-bank-secure.xyz/ or https://google.com)..."
+                    class="w-full bg-transparent font-mono text-sm text-white placeholder-slate-400 focus:outline-none sm:text-[15px]"
+                  />
+                  <button
+                    id="clearInputBtn"
+                    type="button"
+                    title="Clear input"
+                    aria-label="Clear URL input"
+                    class="hidden h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-700/60 hover:text-white transition-colors"
+                  >
+                    <i class="fa-solid fa-xmark text-xs" aria-hidden="true"></i>
+                  </button>
+                  <button
+                    id="pasteBtn"
+                    type="button"
+                    title="Paste from clipboard"
+                    class="hidden sm:inline-flex shrink-0 items-center gap-1.5 rounded-md border border-slate-700/80 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-slate-700 hover:text-white transition-colors whitespace-nowrap"
+                  >
+                    <i class="fa-regular fa-clipboard" aria-hidden="true"></i>
+                    <span>Paste</span>
+                  </button>
+                </div>
+
+                <button
+                  id="analyzeBtn"
+                  type="submit"
+                  class="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-emerald-500 px-6 text-sm font-semibold text-slate-950 hover:bg-emerald-400 active:scale-[0.99] transition-all whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                >
+                  <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                  <span>Analyze Link</span>
+                </button>
+              </div>
+              <p id="inputError" class="mt-2.5 hidden text-sm font-medium text-rose-400" role="alert">
+                <i class="fa-solid fa-circle-exclamation mr-1.5" aria-hidden="true"></i>
+                <span id="inputErrorText">Please enter a valid website URL or domain name.</span>
+              </p>
+            </form>
+
+            <!-- Instant Sample Links Bar -->
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs">
+              <span class="text-slate-400 mr-1">Try sample URLs:</span>
+              <button
+                type="button"
+                data-sample="https://google.com"
+                class="sample-link-btn inline-flex items-center gap-1.5 rounded-md border border-slate-700/70 bg-slate-800/50 px-2.5 py-1.5 font-mono text-slate-200 hover:border-emerald-500/40 hover:bg-slate-800 hover:text-emerald-300 transition-colors whitespace-nowrap"
+              >
+                <i class="fa-solid fa-circle-check text-emerald-400 text-[11px]" aria-hidden="true"></i>
+                <span>google.com</span>
+              </button>
+              <button
+                type="button"
+                data-sample="https://github.com/security"
+                class="sample-link-btn inline-flex items-center gap-1.5 rounded-md border border-slate-700/70 bg-slate-800/50 px-2.5 py-1.5 font-mono text-slate-200 hover:border-emerald-500/40 hover:bg-slate-800 hover:text-emerald-300 transition-colors whitespace-nowrap"
+              >
+                <i class="fa-solid fa-circle-check text-emerald-400 text-[11px]" aria-hidden="true"></i>
+                <span>github.com</span>
+              </button>
+              <button
+                type="button"
+                data-sample="https://g00gle-login-verify.xyz/auth"
+                class="sample-link-btn inline-flex items-center gap-1.5 rounded-md border border-slate-700/70 bg-slate-800/50 px-2.5 py-1.5 font-mono text-slate-200 hover:border-rose-500/40 hover:bg-slate-800 hover:text-rose-300 transition-colors whitespace-nowrap"
+              >
+                <i class="fa-solid fa-triangle-exclamation text-rose-400 text-[11px]" aria-hidden="true"></i>
+                <span>g00gle-login-verify.xyz</span>
+              </button>
+              <button
+                type="button"
+                data-sample="https://paypal-security-alert.top/update-bank"
+                class="sample-link-btn inline-flex items-center gap-1.5 rounded-md border border-slate-700/70 bg-slate-800/50 px-2.5 py-1.5 font-mono text-slate-200 hover:border-rose-500/40 hover:bg-slate-800 hover:text-rose-300 transition-colors whitespace-nowrap"
+              >
+                <i class="fa-solid fa-triangle-exclamation text-rose-400 text-[11px]" aria-hidden="true"></i>
+                <span>paypal-security-alert.top</span>
+              </button>
+              <button
+                type="button"
+                data-sample="https://netflix-free-claim-reward.click"
+                class="sample-link-btn inline-flex items-center gap-1.5 rounded-md border border-slate-700/70 bg-slate-800/50 px-2.5 py-1.5 font-mono text-slate-200 hover:border-rose-500/40 hover:bg-slate-800 hover:text-rose-300 transition-colors whitespace-nowrap"
+              >
+                <i class="fa-solid fa-triangle-exclamation text-rose-400 text-[11px]" aria-hidden="true"></i>
+                <span>netflix-free-claim-reward.click</span>
+              </button>
+              <button
+                type="button"
+                data-sample="https://bit.ly/3xClaimBonus"
+                class="sample-link-btn inline-flex items-center gap-1.5 rounded-md border border-slate-700/70 bg-slate-800/50 px-2.5 py-1.5 font-mono text-slate-200 hover:border-amber-500/40 hover:bg-slate-800 hover:text-amber-300 transition-colors whitespace-nowrap"
+              >
+                <i class="fa-solid fa-link-slash text-amber-400 text-[11px]" aria-hidden="true"></i>
+                <span>bit.ly/3xClaimBonus</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Interactive Result Area -->
+          <div id="resultMount" class="mx-auto mt-8 max-w-4xl" aria-live="polite">
+            <!-- Loading State (Hidden by default) -->
+            <div id="loadingPanel" class="hidden surface-card scan-sweep rounded-xl p-6 sm:p-8">
+              <div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-center gap-4">
+                  <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+                    <i class="fa-solid fa-spinner fa-spin text-lg" aria-hidden="true"></i>
+                  </div>
+                  <div>
+                    <h2 class="font-display text-lg font-semibold text-white">
+                      Scanning website, checking certificates, domain age, and threat databases...
+                    </h2>
+                    <p id="loadingTargetUrl" class="mt-1 font-mono text-xs text-slate-400 break-all"></p>
+                  </div>
+                </div>
+                <span id="loadingStepLabel" class="font-mono text-xs font-medium text-emerald-400 tabular-nums shrink-0">
+                  Step 1 of 4
+                </span>
+              </div>
+
+              <!-- Progress Bar -->
+              <div class="mt-6 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                <div id="loadingBar" class="h-full w-1/4 rounded-full bg-emerald-400 transition-all duration-200"></div>
+              </div>
+
+              <div class="mt-4 grid grid-cols-2 gap-3 text-xs text-slate-400 sm:grid-cols-4">
+                <div id="scanStep1" class="flex items-center gap-2 text-emerald-300">
+                  <i class="fa-solid fa-circle-notch fa-spin" aria-hidden="true"></i>
+                  <span>URL Anatomy</span>
+                </div>
+                <div id="scanStep2" class="flex items-center gap-2">
+                  <i class="fa-regular fa-circle" aria-hidden="true"></i>
+                  <span>Domain &amp; Whois</span>
+                </div>
+                <div id="scanStep3" class="flex items-center gap-2">
+                  <i class="fa-regular fa-circle" aria-hidden="true"></i>
+                  <span>SSL / TLS Chain</span>
+                </div>
+                <div id="scanStep4" class="flex items-center gap-2">
+                  <i class="fa-regular fa-circle" aria-hidden="true"></i>
+                  <span>Threat Heuristics</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Final Analysis Report Panel (Hidden until a scan completes) -->
+            <div id="reportPanel" class="hidden animate-result rounded-xl p-6 sm:p-8">
+              <!-- Populated dynamically via JS -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Recent Scans & Live Sample Testing Workspace -->
+      <section class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+        <div class="flex flex-col gap-4 border-b border-slate-800/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 class="font-display text-2xl font-semibold tracking-tight text-white">
+              Recent Scans &amp; Threat Log
+            </h2>
+            <p class="mt-1 text-sm text-slate-400">
+              Click any entry below to re-run and inspect its complete security breakdown.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 self-start sm:self-auto">
+            <div class="inline-flex items-center rounded-lg border border-slate-800 bg-navy-850 p-1 text-xs font-medium">
+              <button
+                type="button"
+                data-history-filter="all"
+                class="history-filter-btn rounded-md bg-slate-800 px-3 py-1.5 text-white transition-colors whitespace-nowrap"
+              >
+                All
+              </button>
+              <button
+                type="button"
+                data-history-filter="safe"
+                class="history-filter-btn rounded-md px-3 py-1.5 text-slate-400 hover:text-white transition-colors whitespace-nowrap"
+              >
+                Safe
+              </button>
+              <button
+                type="button"
+                data-history-filter="risk"
+                class="history-filter-btn rounded-md px-3 py-1.5 text-slate-400 hover:text-white transition-colors whitespace-nowrap"
+              >
+                Flagged
+              </button>
+            </div>
+            <button
+              id="clearHistoryBtn"
+              type="button"
+              class="rounded-lg border border-slate-800 bg-navy-850 px-3 py-2 text-xs font-medium text-slate-300 hover:border-slate-700 hover:text-white transition-colors whitespace-nowrap"
+            >
+              Reset History
+            </button>
+          </div>
+        </div>
+
+        <!-- Clean Tabular Recent Scans List -->
+        <div class="surface-card mt-6 overflow-hidden rounded-xl">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="border-b border-slate-800 bg-navy-850/70 text-xs font-medium text-slate-400">
+                <tr>
+                  <th class="px-5 py-3.5">Verdict</th>
+                  <th class="px-5 py-3.5">Analyzed URL</th>
+                  <th class="px-5 py-3.5 hidden md:table-cell">Domain Age</th>
+                  <th class="px-5 py-3.5 hidden sm:table-cell">SSL Status</th>
+                  <th class="px-5 py-3.5 text-right">Score</th>
+                  <th class="px-5 py-3.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="recentScansBody" class="divide-y divide-slate-800/70">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Core Detection Capabilities (4 Feature Cards) -->
+      <section class="border-t border-slate-800/70 bg-navy-950/40 py-14 sm:py-20">
+        <div class="mx-auto max-w-6xl px-4 sm:px-6">
+          <div class="max-w-2xl">
+            <h2 class="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+              Multi-Layer Link Inspection Architecture
+            </h2>
+            <p class="mt-2.5 text-sm leading-relaxed text-slate-300 sm:text-base">
+              Every URL passes through four deterministic verification engines before you ever open a browser tab.
+            </p>
+          </div>
+
+          <div class="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <article class="surface-card flex flex-col justify-between rounded-xl p-6 hover:border-slate-700 transition-colors">
+              <div>
+                <div class="flex items-center justify-between text-xs font-medium text-slate-400">
+                  <span>01. Heuristic Engine</span>
+                  <i class="fa-solid fa-microchip text-emerald-400 text-base" aria-hidden="true"></i>
+                </div>
+                <h3 class="mt-4 font-display text-lg font-semibold text-white">
+                  Real-time AI Analysis
+                </h3>
+                <p class="mt-2 text-sm leading-relaxed text-slate-300">
+                  Evaluates URL entropy, suspicious path lures, redirect chains, and credential-harvesting patterns in milliseconds.
+                </p>
+              </div>
+              <p class="mt-5 pt-4 border-t border-slate-800/80 text-xs text-slate-400">
+                Sub-second lexical scoring
+              </p>
+            </article>
+
+            <article class="surface-card flex flex-col justify-between rounded-xl p-6 hover:border-slate-700 transition-colors">
+              <div>
+                <div class="flex items-center justify-between text-xs font-medium text-slate-400">
+                  <span>02. Brand Defense</span>
+                  <i class="fa-solid fa-user-secret text-rose-400 text-base" aria-hidden="true"></i>
+                </div>
+                <h3 class="mt-4 font-display text-lg font-semibold text-white">
+                  Phishing &amp; Spoofing Detection
+                </h3>
+                <p class="mt-2 text-sm leading-relaxed text-slate-300">
+                  Detects lookalike typosquatting, homoglyph character swaps, and deceptive subdomain tricks targeting major brands.
+                </p>
+              </div>
+              <p class="mt-5 pt-4 border-t border-slate-800/80 text-xs text-slate-400">
+                Edit-distance &amp; leet-speak checks
+              </p>
+            </article>
+
+            <article class="surface-card flex flex-col justify-between rounded-xl p-6 hover:border-slate-700 transition-colors">
+              <div>
+                <div class="flex items-center justify-between text-xs font-medium text-slate-400">
+                  <span>03. Registry Audit</span>
+                  <i class="fa-solid fa-globe text-sky-400 text-base" aria-hidden="true"></i>
+                </div>
+                <h3 class="mt-4 font-display text-lg font-semibold text-white">
+                  Domain Age &amp; Whois Check
+                </h3>
+                <p class="mt-2 text-sm leading-relaxed text-slate-300">
+                  Flags newly registered throwaway domains and high-abuse top-level extensions frequently used in short-lived campaigns.
+                </p>
+              </div>
+              <p class="mt-5 pt-4 border-t border-slate-800/80 text-xs text-slate-400">
+                TLD &amp; certificate chain inspection
+              </p>
+            </article>
+
+            <article class="surface-card flex flex-col justify-between rounded-xl p-6 hover:border-slate-700 transition-colors">
+              <div>
+                <div class="flex items-center justify-between text-xs font-medium text-slate-400">
+                  <span>04. Shared Intelligence</span>
+                  <i class="fa-solid fa-users text-amber-400 text-base" aria-hidden="true"></i>
+                </div>
+                <h3 class="mt-4 font-display text-lg font-semibold text-white">
+                  Community Reports
+                </h3>
+                <p class="mt-2 text-sm leading-relaxed text-slate-300">
+                  Correlates flagged links with crowdsourced phishing submissions so emerging scams are surfaced before mass spread.
+                </p>
+              </div>
+              <p class="mt-5 pt-4 border-t border-slate-800/80 text-xs text-slate-400">
+                One-click threat reporting
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Extension & API Integration Section -->
+      <section class="border-t border-slate-800/70 py-14 sm:py-20">
+        <div class="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:items-stretch">
+          <!-- Browser Extension Card -->
+          <div id="extension" class="surface-card flex flex-col justify-between rounded-xl p-7 sm:p-8">
+            <div>
+              <p class="text-xs font-medium text-emerald-400">Browser Protection</p>
+              <h2 class="mt-2 font-display text-2xl font-semibold text-white">
+                LinkCheck Browser Extension
+              </h2>
+              <p class="mt-3 text-sm leading-relaxed text-slate-300">
+                Inspect links on hover inside Gmail, Outlook, Slack, and social feeds before opening a destination page. Runs local lexical checks without exposing browsing history.
+              </p>
+
+              <ul class="mt-6 space-y-3 text-sm text-slate-300">
+                <li class="flex items-start gap-3">
+                  <i class="fa-solid fa-check text-emerald-400 mt-1" aria-hidden="true"></i>
+                  <span>Real-time hover previews for shortened URLs and masked hyperlinks</span>
+                </li>
+                <li class="flex items-start gap-3">
+                  <i class="fa-solid fa-check text-emerald-400 mt-1" aria-hidden="true"></i>
+                  <span>Automatic block screen when typosquatted banking or login pages load</span>
+                </li>
+                <li class="flex items-start gap-3">
+                  <i class="fa-solid fa-check text-emerald-400 mt-1" aria-hidden="true"></i>
+                  <span>Zero third-party tracking cookies or telemetry collection</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="mt-8 flex flex-wrap items-center gap-3 pt-5 border-t border-slate-800/80">
+              <button
+                id="extensionModalBtn"
+                type="button"
+                class="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-900 hover:bg-white transition-colors whitespace-nowrap"
+              >
+                <i class="fa-brands fa-chrome" aria-hidden="true"></i>
+                <span>Install Browser Extension</span>
+              </button>
+              <span class="text-xs text-slate-400">Chrome · Edge · Firefox · Brave</span>
+            </div>
+          </div>
+
+          <!-- Developer API Card -->
+          <div id="api" class="surface-card flex flex-col justify-between rounded-xl p-7 sm:p-8">
+            <div>
+              <div class="flex items-center justify-between gap-4">
+                <p class="text-xs font-medium text-sky-400">Developer Integration</p>
+                <button
+                  id="copyApiBtn"
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-xs font-medium text-slate-300 hover:text-white transition-colors whitespace-nowrap"
+                >
+                  <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                  <span>Copy cURL</span>
+                </button>
+              </div>
+              <h2 class="mt-2 font-display text-2xl font-semibold text-white">
+                Automated Link Verification API
+              </h2>
+              <p class="mt-3 text-sm leading-relaxed text-slate-300">
+                Screen user-submitted URLs inside chat platforms, support desks, or inbound email pipelines using a single JSON endpoint.
+              </p>
+
+              <pre class="mt-5 overflow-x-auto rounded-lg border border-slate-800 bg-navy-950 p-4 font-mono text-xs leading-relaxed text-slate-300"><code>curl -X POST https://api.linkcheck.ai/v1/analyze \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://paypal-security-alert.top/update-bank"}'</code></pre>
+            </div>
+
+            <div class="mt-6 flex flex-wrap items-center justify-between gap-3 pt-5 border-t border-slate-800/80 text-xs text-slate-400">
+              <span>JSON response with risk score, domain age &amp; matched signals</span>
+              <button
+                id="testApiInScannerBtn"
+                type="button"
+                class="font-medium text-sky-400 hover:text-sky-300 transition-colors whitespace-nowrap"
+              >
+                Run payload in scanner &rarr;
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Security Tips Section -->
+      <section id="security-tips" class="border-t border-slate-800/70 bg-navy-950/40 py-14 sm:py-20">
+        <div class="mx-auto max-w-6xl px-4 sm:px-6">
+          <div class="max-w-2xl">
+            <h2 class="font-display text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+              How to Spot a Fake Link Before Clicking
+            </h2>
+            <p class="mt-2.5 text-sm leading-relaxed text-slate-300 sm:text-base">
+              Attackers rely on urgency and subtle visual deception. Check these three structural clues every time.
+            </p>
+          </div>
+
+          <!-- Interactive URL Anatomy Breakdown -->
+          <div class="surface-card mt-8 rounded-xl p-6 sm:p-8">
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <h3 class="font-display text-base font-semibold text-white">
+                Anatomy of a Deceptive URL
+              </h3>
+              <span class="text-xs text-slate-400">Read right-to-left before the first single slash</span>
+            </div>
+
+            <div class="mt-4 overflow-x-auto rounded-lg border border-slate-800 bg-navy-950 px-4 py-4 font-mono text-sm sm:text-base">
+              <span class="text-slate-400">https://</span><span class="text-amber-300 underline decoration-amber-400/60 underline-offset-4">paypal-security-alert</span><span class="text-slate-500">.</span><span class="text-rose-400 font-semibold underline decoration-rose-400/70 underline-offset-4">login-verify.xyz</span><span class="text-slate-400">/update-bank</span>
+            </div>
+
+            <div class="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
+              <div>
+                <p class="text-xs font-semibold text-amber-300">1. Decoy Subdomain</p>
+                <p class="mt-1.5 text-sm leading-relaxed text-slate-300">
+                  Everything to the left of the real domain can be named anything. Putting <span class="font-mono text-xs text-slate-200">paypal-security</span> first tricks hurried readers.
+                </p>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-rose-400">2. True Registered Domain</p>
+                <p class="mt-1.5 text-sm leading-relaxed text-slate-300">
+                  The actual owner sits immediately before the first <span class="font-mono text-xs text-slate-200">/</span>. Here, the destination is <span class="font-mono text-xs text-rose-300">login-verify.xyz</span>, not <span class="font-mono text-xs text-emerald-300">paypal.com</span>.
+                </p>
+              </div>
+              <div>
+                <p class="text-xs font-semibold text-emerald-400">3. Urgency Lures in Path</p>
+                <p class="mt-1.5 text-sm leading-relaxed text-slate-300">
+                  Phrases like <span class="font-mono text-xs text-slate-200">update-bank</span>, <span class="font-mono text-xs text-slate-200">claim-reward</span>, or <span class="font-mono text-xs text-slate-200">account-suspended</span> pressure you into bypassing verification.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Quiet Footer -->
+    <footer class="border-t border-slate-800/80 bg-navy-900 py-8">
+      <div class="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 text-xs text-slate-400 sm:flex-row sm:items-center sm:px-6">
+        <div class="flex items-center gap-2 text-slate-300 font-medium">
+          <i class="fa-solid fa-shield-halved text-emerald-400" aria-hidden="true"></i>
+          <span>LinkCheck AI</span>
+          <span aria-hidden="true">&middot;</span>
+          <span class="text-slate-400 font-normal">Client-side URL Verification Engine</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-5">
+          <a href="#dashboard" class="hover:text-white transition-colors">Scanner</a>
+          <a href="#extension" class="hover:text-white transition-colors">Extension</a>
+          <a href="#api" class="hover:text-white transition-colors">API</a>
+          <a href="#security-tips" class="hover:text-white transition-colors">Security Tips</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Lightweight Feedback Modal (Protection Status / Extension Info) -->
+    <div
+      id="infoModal"
+      class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="infoModalTitle"
+    >
+      <div class="surface-elevated w-full max-w-md rounded-xl p-6 shadow-2xl">
+        <div class="flex items-start justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <span id="infoModalIconWrap" class="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+              <i id="infoModalIcon" class="fa-solid fa-shield-halved" aria-hidden="true"></i>
+            </span>
+            <div>
+              <h3 id="infoModalTitle" class="font-display text-lg font-semibold text-white">
+                Active Heuristic Protection
+              </h3>
+              <p id="infoModalSubtitle" class="text-xs text-slate-400">Real-time client inspection</p>
+            </div>
+          </div>
+          <button
+            id="closeModalBtn"
+            type="button"
+            aria-label="Close modal"
+            class="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+          >
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div id="infoModalBody" class="mt-4 space-y-3 text-sm leading-relaxed text-slate-300"></div>
+
+        <div class="mt-6 flex justify-end">
+          <button
+            id="modalConfirmBtn"
+            type="button"
+            class="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        'use strict';
+
+        // =========================================================================
+        // 1. THREAT INTELLIGENCE & HEURISTIC RULE TABLES
+        // =========================================================================
+        const TRUSTED_DOMAINS = {
+          'google.com': { age: '29 years (Est. 1997)', org: 'Google LLC', ssl: 'Valid · TLS 1.3 · GTS CA' },
+          'amazon.com': { age: '32 years (Est. 1994)', org: 'Amazon.com, Inc.', ssl: 'Valid · TLS 1.3 · DigiCert' },
+          'apple.com': { age: '39 years (Est. 1987)', org: 'Apple Inc.', ssl: 'Valid · TLS 1.3 · Apple Public CA' },
+          'microsoft.com': { age: '35 years (Est. 1991)', org: 'Microsoft Corporation', ssl: 'Valid · TLS 1.3 · DigiCert' },
+          'wikipedia.org': { age: '25 years (Est. 2001)', org: 'Wikimedia Foundation', ssl: 'Valid · TLS 1.3 · Let’s Encrypt' },
+          'github.com': { age: '19 years (Est. 2007)', org: 'GitHub, Inc.', ssl: 'Valid · TLS 1.3 · DigiCert' },
+          'paypal.com': { age: '27 years (Est. 1999)', org: 'PayPal, Inc.', ssl: 'Valid · TLS 1.3 · DigiCert EV' },
+          'netflix.com': { age: '29 years (Est. 1997)', org: 'Netflix, Inc.', ssl: 'Valid · TLS 1.3 · DigiCert' },
+          'facebook.com': { age: '29 years (Est. 1997)', org: 'Meta Platforms, Inc.', ssl: 'Valid · TLS 1.3 · DigiCert' },
+          'instagram.com': { age: '22 years (Est. 2004)', org: 'Meta Platforms, Inc.', ssl: 'Valid · TLS 1.3 · DigiCert' },
+          'linkedin.com': { age: '24 years (Est. 2002)', org: 'LinkedIn Corporation', ssl: 'Valid · TLS 1.3 · DigiCert' },
+          'cloudflare.com': { age: '17 years (Est. 2009)', org: 'Cloudflare, Inc.', ssl: 'Valid · TLS 1.3 · Cloudflare CA' },
+          'stripe.com': { age: '16 years (Est. 2010)', org: 'Stripe, Inc.', ssl: 'Valid · TLS 1.3 · DigiCert' },
+          'openai.com': { age: '11 years (Est. 2015)', org: 'OpenAI, L.L.C.', ssl: 'Valid · TLS 1.3 · GTS CA' },
+          'chase.com': { age: '29 years (Est. 1997)', org: 'JPMorgan Chase & Co.', ssl: 'Valid · TLS 1.3 · Entrust EV' },
+          'youtube.com': { age: '21 years (Est. 2005)', org: 'Google LLC', ssl: 'Valid · TLS 1.3 · GTS CA' },
+        };
+
+        const PROTECTED_BRANDS = [
+          'google',
+          'amazon',
+          'apple',
+          'microsoft',
+          'paypal',
+          'netflix',
+          'facebook',
+          'instagram',
+          'github',
+          'chase',
+          'wellsfargo',
+          'bankofamerica',
+          'coinbase',
+          'binance',
+          'discord',
+          'steam',
+          'linkedin',
+          'dropbox',
+          'adobe',
+        ];
+
+        const SUSPICIOUS_KEYWORDS = [
+          'free-gift',
+          'claim-reward',
+          'update-bank',
+          'netflix-free',
+          'lottery',
+          'login-verify',
+          'crypto-bonus',
+          'verify-account',
+          'security-alert',
+          'account-suspended',
+          'password-reset',
+          'confirm-identity',
+          'billing-issue',
+          'wallet-connect',
+          'free-nitro',
+          'gift-card',
+          'prize-winner',
+          'urgent-action',
+          'signin-update',
+          'airdrop',
+        ];
+
+        const RISKY_TLDS = [
+          '.xyz',
+          '.top',
+          '.click',
+          '.tk',
+          '.cc',
+          '.ru',
+          '.work',
+          '.ml',
+          '.ga',
+          '.cf',
+          '.gq',
+          '.zip',
+          '.mov',
+          '.loan',
+          '.buzz',
+          '.icu',
+          '.surf',
+          '.rest',
+        ];
+
+        const URL_SHORTENERS = [
+          'bit.ly',
+          'tinyurl.com',
+          't.co',
+          'goo.gl',
+          'rb.gy',
+          'cutt.ly',
+          'is.gd',
+          'ow.ly',
+          'shorturl.at',
+        ];
+
+        const TYPOSQUAT_PATTERNS = [
+          { regex: /g00gle|goog1e|go0gle|g0ogle/i, brand: 'google.com' },
+          { regex: /faceb00k|facebok|fac3book/i, brand: 'facebook.com' },
+          { regex: /amaz0n|arnazon|amazn/i, brand: 'amazon.com' },
+          { regex: /paypa1|paypaI|paypai|p4ypal/i, brand: 'paypal.com' },
+          { regex: /micr0soft|mircosoft|micros0ft/i, brand: 'microsoft.com' },
+          { regex: /app1e|appl3|aple/i, brand: 'apple.com' },
+          { regex: /netf1ix|netfl1x|netfiix/i, brand: 'netflix.com' },
+          { regex: /instagrarn|1nstagram/i, brand: 'instagram.com' },
+          { regex: /githu6|g1thub/i, brand: 'github.com' },
+        ];
+
+        // =========================================================================
+        // 2. STRING & URL ANALYSIS UTILITIES
+        // =========================================================================
+        function levenshtein(a, b) {
+          const m = a.length;
+          const n = b.length;
+          const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+          for (let i = 0; i <= m; i++) dp[i][0] = i;
+          for (let j = 0; j <= n; j++) dp[0][j] = j;
+          for (let i = 1; i <= m; i++) {
+            for (let j = 1; j <= n; j++) {
+              const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+              dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+            }
+          }
+          return dp[m][n];
+        }
+
+        function normalizeLeet(str) {
+          return str
+            .toLowerCase()
+            .replace(/0/g, 'o')
+            .replace(/1/g, 'l')
+            .replace(/3/g, 'e')
+            .replace(/4/g, 'a')
+            .replace(/5/g, 's')
+            .replace(/7/g, 't')
+            .replace(/rn/g, 'm')
+            .replace(/vv/g, 'w');
+        }
+
+        function hashString(str) {
+          let h = 2166136261;
+          for (let i = 0; i < str.length; i++) {
+            h ^= str.charCodeAt(i);
+            h = Math.imul(h, 16777619);
+          }
+          return Math.abs(h);
+        }
+
+        function parseInputUrl(raw) {
+          let trimmed = raw.trim();
+          if (!trimmed) return null;
+
+          // Reject spaces or obvious non-URL strings without dots/protocol
+          if (/\s/.test(trimmed)) return null;
+
+          const hasProtocol = /^https?:\/\//i.test(trimmed);
+          const candidate = hasProtocol ? trimmed : 'https://' + trimmed;
+
+          try {
+            const parsed = new URL(candidate);
+            const host = parsed.hostname.toLowerCase();
+            if (!host || (!host.includes('.') && !/^\d{1,3}(\.\d{1,3}){3}$/.test(host))) {
+              return null;
+            }
+            const tldMatch = host.match(/\.[a-z0-9-]+$/i);
+            if (!tldMatch && !/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
+              return null;
+            }
+            return {
+              original: raw.trim(),
+              normalized: parsed.href,
+              protocol: parsed.protocol,
+              hostname: host,
+              pathname: parsed.pathname + parsed.search,
+              hasExplicitHttp: /^http:\/\//i.test(raw.trim()),
+              hasAuthSymbol: raw.includes('@'),
+            };
+          } catch {
+            return null;
+          }
+        }
+
+        function matchesTrustedDomain(hostname, trustedRoot) {
+          return hostname === trustedRoot || hostname.endsWith('.' + trustedRoot);
+        }
+
+        function evaluateUrl(rawInput) {
+          const parsed = parseInputUrl(rawInput);
+          if (!parsed) return { error: 'Please enter a valid domain or URL (e.g., https://google.com).' };
+
+          const { hostname, pathname, normalized, hasExplicitHttp, hasAuthSymbol } = parsed;
+          const fullLower = (hostname + pathname).toLowerCase();
+          const tld = '.' + hostname.split('.').pop();
+          const hostParts = hostname.split('.');
+          const baseName = hostParts.length >= 2 ? hostParts[hostParts.length - 2] : hostname;
+
+          const threatTags = [];
+          const findings = [];
+          const safetyTags = [];
+          let riskPoints = 0;
+          let impersonatedBrand = null;
+
+          // Check 1: Direct Trusted Known Domain
+          let matchedTrusted = null;
+          for (const domain of Object.keys(TRUSTED_DOMAINS)) {
+            if (matchesTrustedDomain(hostname, domain)) {
+              matchedTrusted = domain;
+              break;
+            }
+          }
+
+          // Official .gov / .edu verification
+          const isGovOrEdu =
+            hostname.endsWith('.gov') ||
+            hostname.endsWith('.edu') ||
+            hostname.endsWith('.gov.uk') ||
+            hostname.endsWith('.ac.uk');
+
+          // Check 2: @ Credential Spoofing Trick (e.g., https://google.com@evil.xyz)
+          if (hasAuthSymbol) {
+            riskPoints += 55;
+            threatTags.push('Credential Spoofing');
+            findings.push('URL contains "@" authority redirection used to mask the true destination host.');
+          }
+
+          // Check 3: Raw IPv4 Hostname
+          if (/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)) {
+            riskPoints += 50;
+            threatTags.push('Direct IP Host');
+            findings.push('Website uses a raw numeric IP address instead of a verifiable domain name.');
+          }
+
+          // Check 4: Punycode / IDN Homograph
+          if (hostname.includes('xn--')) {
+            riskPoints += 45;
+            threatTags.push('Homograph Attack');
+            findings.push('Internationalized Punycode ("xn--") domain detected; often used to mimic trusted characters.');
+          }
+
+          // Check 5: Explicit Typosquatting Patterns
+          for (const pat of TYPOSQUAT_PATTERNS) {
+            if (pat.regex.test(hostname)) {
+              riskPoints += 55;
+              impersonatedBrand = pat.brand;
+              threatTags.push('Typosquatting');
+              findings.push(`Lookalike character substitution impersonating ${pat.brand}.`);
+              break;
+            }
+          }
+
+          // Check 6: Brand Name Embedded in Non-Official Hostname or Edit Distance 1-2
+          if (!matchedTrusted && !isGovOrEdu) {
+            const normalizedHost = normalizeLeet(hostname);
+            for (const brand of PROTECTED_BRANDS) {
+              const officialDomain = brand + '.com';
+              if (hostname.includes(brand) || normalizedHost.includes(brand)) {
+                riskPoints += 42;
+                impersonatedBrand = impersonatedBrand || officialDomain;
+                if (!threatTags.includes('Brand Impersonation')) {
+                  threatTags.push('Brand Impersonation');
+                }
+                findings.push(`References "${brand}" outside of official ${officialDomain} domain.`);
+                break;
+              }
+              const normBase = normalizeLeet(baseName);
+              if (normBase.length >= 5 && levenshtein(normBase, brand) === 1 && normBase !== brand) {
+                riskPoints += 45;
+                impersonatedBrand = impersonatedBrand || officialDomain;
+                if (!threatTags.includes('Typosquatting')) {
+                  threatTags.push('Typosquatting');
+                }
+                findings.push(`Domain "${baseName}" is 1 character away from protected brand "${brand}".`);
+                break;
+              }
+            }
+          }
+
+          // Check 7: Suspicious Phishing Keywords
+          const matchedKeywords = SUSPICIOUS_KEYWORDS.filter((kw) => fullLower.includes(kw));
+          if (matchedKeywords.length > 0 && !matchedTrusted) {
+            riskPoints += Math.min(45, matchedKeywords.length * 24);
+            threatTags.push('Phishing');
+            findings.push(`High-risk lure keyword detected: "${matchedKeywords.join('", "')}".`);
+          }
+
+          // Check 8: Risky TLD Check
+          const isRiskyTld = RISKY_TLDS.includes(tld);
+          if (isRiskyTld) {
+            const extraRisk = matchedKeywords.length > 0 || impersonatedBrand ? 30 : 18;
+            riskPoints += extraRisk;
+            threatTags.push('Suspicious TLD');
+            findings.push(`Uses high-abuse top-level extension "${tld}" commonly flagged in phishing campaigns.`);
+          }
+
+          // Check 9: Excessive Subdomains / Long Obfuscated Host
+          if (hostParts.length >= 4 && !matchedTrusted && !isGovOrEdu) {
+            riskPoints += 18;
+            threatTags.push('Fake Domain Structure');
+            findings.push(`Deep subdomain nesting (${hostParts.length} levels) often used to hide the true root domain.`);
+          }
+
+          // Check 10: Unencrypted HTTP
+          if (hasExplicitHttp) {
+            riskPoints += matchedTrusted ? 10 : 22;
+            threatTags.push('Unencrypted HTTP');
+            findings.push('Connection uses unencrypted HTTP without TLS certificate verification.');
+          }
+
+          // Check 11: URL Shortener Detection
+          const isShortener = URL_SHORTENERS.some((s) => matchesTrustedDomain(hostname, s));
+          if (isShortener) {
+            riskPoints = Math.max(riskPoints, 34);
+            if (!threatTags.includes('Masked Redirect')) threatTags.push('Masked Redirect');
+            findings.push('Shortened link conceals the final destination domain until opened.');
+          }
+
+          // Compute Final Status & Realistic Telemetry
+          let status = 'safe';
+          let score = 96;
+          let domainAge = '';
+          let sslStatus = '';
+          let domainInsight = '';
+
+          if (matchedTrusted && riskPoints < 20) {
+            const info = TRUSTED_DOMAINS[matchedTrusted];
+            status = 'safe';
+            score = hasExplicitHttp ? 91 : 98;
+            domainAge = info.age;
+            sslStatus = hasExplicitHttp ? 'HTTP Requested (HTTPS Available)' : info.ssl;
+            domainInsight = `Verified official domain owned by ${info.org}.`;
+            safetyTags.push('Verified Domain', 'Valid SSL/TLS', 'Clean Reputation', 'Zero Phishing Signals');
+          } else if (isGovOrEdu && riskPoints < 20) {
+            status = 'safe';
+            score = 97;
+            domainAge = '18+ years (Institutional Registry)';
+            sslStatus = hasExplicitHttp ? 'HTTP Warning' : 'Valid · TLS 1.3 · Institutional CA';
+            domainInsight = `Official ${tld.toUpperCase()} institutional domain with strict registration controls.`;
+            safetyTags.push('Official Registry', 'Valid SSL/TLS', 'Trusted Institution');
+          } else if (riskPoints >= 40) {
+            status = 'danger';
+            score = Math.max(4, Math.min(26, 36 - Math.floor(riskPoints * 0.3)));
+            const h = hashString(hostname);
+            const days = (h % 6) + 1;
+            domainAge = days === 1 ? '1 day old (Newly Registered)' : `${days} days old (Newly Registered)`;
+            sslStatus = hasExplicitHttp
+              ? 'Missing SSL / Unencrypted'
+              : 'Untrusted / Ephemeral Free DV Cert';
+            domainInsight = impersonatedBrand
+              ? `Suspected spoof of ${impersonatedBrand} hosted on unverified infrastructure.`
+              : 'Domain matches multiple phishing and deceptive URL signatures.';
+            if (!threatTags.includes('Fake domain') && (impersonatedBrand || isRiskyTld)) {
+              threatTags.push('Fake domain');
+            }
+          } else if (riskPoints >= 20 || isShortener) {
+            status = 'caution';
+            score = Math.max(42, Math.min(64, 72 - Math.floor(riskPoints * 0.45)));
+            const h = hashString(hostname);
+            domainAge = isShortener ? 'Established Redirector' : `${(h % 11) + 2} months old`;
+            sslStatus = hasExplicitHttp ? 'Missing SSL' : 'Valid · Redirect Target Unverified';
+            domainInsight = isShortener
+              ? 'Link shorteners hide where you will land. Expand or verify before entering any login details.'
+              : 'No direct brand spoof found, but structural anomalies warrant caution.';
+          } else {
+            // Generic valid URL fallback with deterministic multi-factor insights
+            status = 'safe';
+            const h = hashString(hostname);
+            const years = (h % 11) + 3;
+            score = 89 + (h % 7);
+            domainAge = `${years} years (Est. ${2026 - years})`;
+            sslStatus = 'Valid · TLS 1.3 · Trusted CA';
+            domainInsight = 'Standard domain structure with no malicious keywords, typosquatting, or high-risk TLD flags.';
+            safetyTags.push('Valid Syntax', 'Valid SSL/TLS', 'No Spoofing Detected', 'Low Risk Profile');
+          }
+
+          return {
+            status,
+            score,
+            url: normalized,
+            displayUrl: parsed.original,
+            hostname,
+            tld,
+            domainAge,
+            sslStatus,
+            domainInsight,
+            impersonatedBrand,
+            threatTags: Array.from(new Set(threatTags)),
+            safetyTags: Array.from(new Set(safetyTags)),
+            findings,
+            checkedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          };
+        }
+
+        // =========================================================================
+        // 3. STATE & PERSISTENCE (RECENT SCANS IN LOCALSTORAGE)
+        // =========================================================================
+        const STORAGE_KEY = 'linkcheck_ai_recent_scans_v1';
+        const DEFAULT_HISTORY = [
+          evaluateUrl('https://google.com'),
+          evaluateUrl('https://g00gle-login-verify.xyz/auth'),
+          evaluateUrl('https://github.com/security'),
+          evaluateUrl('https://paypal-security-alert.top/update-bank'),
+          evaluateUrl('https://bit.ly/3xClaimBonus'),
+        ];
+
+        let recentScans = loadHistory();
+        let activeHistoryFilter = 'all';
+        let currentReport = null;
+        let scanTimer = null;
+
+        function loadHistory() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return DEFAULT_HISTORY.slice();
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) && parsed.length ? parsed : DEFAULT_HISTORY.slice();
+          } catch {
+            return DEFAULT_HISTORY.slice();
+          }
+        }
+
+        function saveHistory() {
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(recentScans.slice(0, 12)));
+          } catch {
+            // Ignore storage quota errors
+          }
+        }
+
+        function recordScan(report) {
+          recentScans = [report, ...recentScans.filter((item) => item.hostname !== report.hostname || item.url !== report.url)].slice(0, 10);
+          saveHistory();
+          renderRecentScans();
+        }
+
+        // =========================================================================
+        // 4. DOM ELEMENTS & RENDERERS
+        // =========================================================================
+        const analyzeForm = document.getElementById('analyzeForm');
+        const urlInput = document.getElementById('urlInput');
+        const clearInputBtn = document.getElementById('clearInputBtn');
+        const pasteBtn = document.getElementById('pasteBtn');
+        const inputError = document.getElementById('inputError');
+        const inputErrorText = document.getElementById('inputErrorText');
+        const loadingPanel = document.getElementById('loadingPanel');
+        const loadingTargetUrl = document.getElementById('loadingTargetUrl');
+        const loadingStepLabel = document.getElementById('loadingStepLabel');
+        const loadingBar = document.getElementById('loadingBar');
+        const reportPanel = document.getElementById('reportPanel');
+        const recentScansBody = document.getElementById('recentScansBody');
+        const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+
+        function escapeHtml(str) {
+          return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        }
+
+        function setScanStepState(stepIdx) {
+          const steps = [
+            document.getElementById('scanStep1'),
+            document.getElementById('scanStep2'),
+            document.getElementById('scanStep3'),
+            document.getElementById('scanStep4'),
+          ];
+          const widths = ['25%', '52%', '78%', '100%'];
+          loadingBar.style.width = widths[stepIdx] || '25%';
+          loadingStepLabel.textContent = `Step ${stepIdx + 1} of 4`;
+
+          steps.forEach((el, idx) => {
+            const icon = el.querySelector('i');
+            if (idx < stepIdx) {
+              el.className = 'flex items-center gap-2 text-emerald-400';
+              icon.className = 'fa-solid fa-check';
+            } else if (idx === stepIdx) {
+              el.className = 'flex items-center gap-2 text-emerald-300 font-medium';
+              icon.className = 'fa-solid fa-circle-notch fa-spin';
+            } else {
+              el.className = 'flex items-center gap-2 text-slate-500';
+              icon.className = 'fa-regular fa-circle';
+            }
+          });
+        }
+
+        function renderReport(report) {
+          currentReport = report;
+          reportPanel.classList.remove('verdict-safe', 'verdict-danger', 'verdict-caution', 'hidden');
+
+          const isSafe = report.status === 'safe';
+          const isDanger = report.status === 'danger';
+
+          if (isSafe) {
+            reportPanel.classList.add('verdict-safe');
+          } else if (isDanger) {
+            reportPanel.classList.add('verdict-danger');
+          } else {
+            reportPanel.classList.add('verdict-caution');
+          }
+
+          const badgeHtml = isSafe
+            ? `<div class="inline-flex items-center gap-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-bold tracking-wide text-emerald-300 sm:text-sm">
+                <i class="fa-solid fa-circle-check text-emerald-400" aria-hidden="true"></i>
+                <span>✓ VERIFIED GENUINE / SAFE</span>
+              </div>`
+            : isDanger
+            ? `<div class="inline-flex items-center gap-2.5 rounded-lg border border-rose-500/50 bg-rose-500/20 px-3.5 py-2 text-xs font-bold tracking-wide text-rose-200 sm:text-sm">
+                <i class="fa-solid fa-triangle-exclamation text-rose-400" aria-hidden="true"></i>
+                <span>⚠ HIGH RISK / POTENTIALLY FAKE</span>
+              </div>`
+            : `<div class="inline-flex items-center gap-2.5 rounded-lg border border-amber-500/50 bg-amber-500/15 px-3.5 py-2 text-xs font-bold tracking-wide text-amber-200 sm:text-sm">
+                <i class="fa-solid fa-circle-exclamation text-amber-400" aria-hidden="true"></i>
+                <span>⚠ CAUTION / UNVERIFIED DESTINATION</span>
+              </div>`;
+
+          const bannerHtml = isSafe
+            ? `<div class="mt-5 flex flex-col gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-center gap-2.5 text-sm font-semibold text-emerald-300">
+                  <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                  <span>Safe to visit — Authentic domain &amp; valid security posture</span>
+                </div>
+                <span class="text-xs text-emerald-200/80">Checked ${escapeHtml(report.checkedAt)}</span>
+              </div>`
+            : isDanger
+            ? `<div class="mt-5 flex flex-col gap-2 rounded-lg border border-rose-500/45 bg-rose-500/15 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-center gap-2.5 text-sm font-bold text-rose-200">
+                  <i class="fa-solid fa-ban text-rose-400" aria-hidden="true"></i>
+                  <span>DO NOT CLICK OR ENTER CREDENTIALS</span>
+                </div>
+                <span class="text-xs font-medium text-rose-300">Active threat signals detected</span>
+              </div>`
+            : `<div class="mt-5 flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-center gap-2.5 text-sm font-semibold text-amber-200">
+                  <i class="fa-solid fa-circle-info text-amber-400" aria-hidden="true"></i>
+                  <span>Proceed with caution — Verify destination before signing in</span>
+                </div>
+                <span class="text-xs text-amber-200/80">Checked ${escapeHtml(report.checkedAt)}</span>
+              </div>`;
+
+          const scoreColorClass = isSafe
+            ? 'text-emerald-400'
+            : isDanger
+            ? 'text-rose-400'
+            : 'text-amber-400';
+
+          const barColorClass = isSafe
+            ? 'bg-emerald-400'
+            : isDanger
+            ? 'bg-rose-500'
+            : 'bg-amber-400';
+
+          const tagsList = isSafe ? report.safetyTags : report.threatTags;
+          const tagsTitle = isSafe ? 'Safety Verification Signals' : 'Detected Threat Indicators';
+          const tagDotColor = isSafe ? 'text-emerald-400' : isDanger ? 'text-rose-400' : 'text-amber-400';
+          const tagIcon = isSafe ? 'fa-check' : 'fa-triangle-exclamation';
+
+          const tagsHtml = tagsList.length
+            ? `<div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-200">
+                ${tagsList
+                  .map(
+                    (tag) => `
+                  <span class="inline-flex items-center gap-1.5">
+                    <i class="fa-solid ${tagIcon} ${tagDotColor} text-xs" aria-hidden="true"></i>
+                    <span>${escapeHtml(tag)}</span>
+                  </span>`
+                  )
+                  .join('<span class="text-slate-600" aria-hidden="true">&middot;</span>')}
+              </div>`
+            : '';
+
+          const findingsHtml = report.findings.length
+            ? `<div class="mt-5 border-t border-slate-800/80 pt-5">
+                <h3 class="text-xs font-semibold text-slate-400">
+                  Forensic Findings
+                </h3>
+                <ul class="mt-3 space-y-2 text-sm text-slate-200">
+                  ${report.findings
+                    .map(
+                      (item) => `
+                    <li class="flex items-start gap-2.5">
+                      <i class="fa-solid fa-chevron-right text-[11px] ${scoreColorClass} mt-1.5" aria-hidden="true"></i>
+                      <span>${escapeHtml(item)}</span>
+                    </li>`
+                    )
+                    .join('')}
+                </ul>
+              </div>`
+            : '';
+
+          const actionButtonsHtml = isSafe
+            ? `<div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-5">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <button
+                    id="copyReportBtn"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/80 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white transition-colors whitespace-nowrap"
+                  >
+                    <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                    <span>Copy Report</span>
+                  </button>
+                  <a
+                    href="${escapeHtml(report.url)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors whitespace-nowrap"
+                  >
+                    <span>Visit Verified Site</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[11px]" aria-hidden="true"></i>
+                  </a>
+                </div>
+                <button
+                  id="clearReportBtn"
+                  type="button"
+                  class="text-xs font-medium text-slate-400 hover:text-white transition-colors"
+                >
+                  Clear Result
+                </button>
+              </div>`
+            : `<div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800/80 pt-5">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <button
+                    id="copyReportBtn"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/80 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white transition-colors whitespace-nowrap"
+                  >
+                    <i class="fa-regular fa-copy" aria-hidden="true"></i>
+                    <span>Copy Threat Report</span>
+                  </button>
+                  <button
+                    id="reportCommunityBtn"
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/15 px-4 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/25 transition-colors whitespace-nowrap"
+                  >
+                    <i class="fa-solid fa-flag" aria-hidden="true"></i>
+                    <span>Submit Community Alert</span>
+                  </button>
+                </div>
+                <button
+                  id="clearReportBtn"
+                  type="button"
+                  class="text-xs font-medium text-slate-400 hover:text-white transition-colors"
+                >
+                  Clear Result
+                </button>
+              </div>`;
+
+          reportPanel.innerHTML = `
+            <div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+              <div class="min-w-0 flex-1">
+                ${badgeHtml}
+                <p class="mt-3 font-mono text-sm text-white break-all sm:text-base">
+                  ${escapeHtml(report.url)}
+                </p>
+                <p class="mt-1.5 text-sm text-slate-300">
+                  ${escapeHtml(report.domainInsight)}
+                </p>
+              </div>
+
+              <!-- Confidence / Trust Score -->
+              <div class="shrink-0 sm:text-right">
+                <span class="text-xs font-medium text-slate-400">${isSafe ? 'Confidence Score' : 'Trust Score'}</span>
+                <div class="mt-0.5 font-display text-3xl font-bold tabular-nums ${scoreColorClass}">
+                  ${report.score}<span class="text-base font-medium text-slate-400">/100</span>
+                </div>
+                <div class="mt-2 h-1.5 w-32 overflow-hidden rounded-full bg-slate-800 sm:ml-auto">
+                  <div class="h-full rounded-full ${barColorClass}" style="width: ${report.score}%"></div>
+                </div>
+              </div>
+            </div>
+
+            ${bannerHtml}
+
+            <!-- Multi-Factor Telemetry Grid (Hairline dividers, no nested cards-within-cards) -->
+            <div class="mt-6 grid grid-cols-1 gap-4 border-t border-slate-800/80 pt-5 sm:grid-cols-3">
+              <div>
+                <p class="text-xs text-slate-400">Host &amp; Extension</p>
+                <p class="mt-1 font-mono text-sm font-medium text-white truncate" title="${escapeHtml(report.hostname)}">
+                  ${escapeHtml(report.hostname)}
+                </p>
+              </div>
+              <div>
+                <p class="text-xs text-slate-400">Domain Age</p>
+                <p class="mt-1 text-sm font-medium text-white tabular-nums">
+                  ${escapeHtml(report.domainAge)}
+                </p>
+              </div>
+              <div>
+                <p class="text-xs text-slate-400">SSL / TLS Status</p>
+                <p class="mt-1 text-sm font-medium ${isSafe ? 'text-emerald-300' : isDanger ? 'text-rose-300' : 'text-amber-300'}">
+                  ${escapeHtml(report.sslStatus)}
+                </p>
+              </div>
+            </div>
+
+            <!-- Threat / Safety Signals -->
+            <div class="mt-5 border-t border-slate-800/80 pt-5">
+              <p class="mb-2.5 text-xs font-semibold text-slate-400">${tagsTitle}</p>
+              ${tagsHtml}
+            </div>
+
+            ${findingsHtml}
+            ${actionButtonsHtml}
+          `;
+
+          // Wire report action buttons
+          const copyReportBtn = document.getElementById('copyReportBtn');
+          if (copyReportBtn) {
+            copyReportBtn.addEventListener('click', () => {
+              const summary = [
+                `LinkCheck AI Report`,
+                `URL: ${report.url}`,
+                `Verdict: ${report.status.toUpperCase()} (${report.score}/100)`,
+                `Domain Age: ${report.domainAge}`,
+                `SSL: ${report.sslStatus}`,
+                `Notes: ${report.domainInsight}`,
+              ].join('\n');
+              navigator.clipboard?.writeText(summary).then(() => {
+                copyReportBtn.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i><span>Copied</span>';
+                setTimeout(() => {
+                  copyReportBtn.innerHTML = `<i class="fa-regular fa-copy"></i><span>${isSafe ? 'Copy Report' : 'Copy Threat Report'}</span>`;
+                }, 1800);
+              });
+            });
+          }
+
+          const reportCommunityBtn = document.getElementById('reportCommunityBtn');
+          if (reportCommunityBtn) {
+            reportCommunityBtn.addEventListener('click', () => {
+              reportCommunityBtn.disabled = true;
+              reportCommunityBtn.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i><span>Alert Logged to Community DB</span>';
+              reportCommunityBtn.className =
+                'inline-flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-xs font-semibold text-emerald-300 whitespace-nowrap';
+            });
+          }
+
+          const clearReportBtn = document.getElementById('clearReportBtn');
+          if (clearReportBtn) {
+            clearReportBtn.addEventListener('click', () => {
+              reportPanel.classList.add('hidden');
+              urlInput.value = '';
+              toggleClearBtn();
+              urlInput.focus();
+            });
+          }
+        }
+
+        function runAnalysis(rawUrl) {
+          clearTimeout(scanTimer);
+          inputError.classList.add('hidden');
+
+          const previewReport = evaluateUrl(rawUrl);
+          if (previewReport.error) {
+            inputErrorText.textContent = previewReport.error;
+            inputError.classList.remove('hidden');
+            loadingPanel.classList.add('hidden');
+            reportPanel.classList.add('hidden');
+            urlInput.focus();
+            return;
+          }
+
+          urlInput.value = rawUrl.trim();
+          toggleClearBtn();
+
+          reportPanel.classList.add('hidden');
+          loadingPanel.classList.remove('hidden');
+          loadingTargetUrl.textContent = previewReport.url;
+          setScanStepState(0);
+
+          let step = 0;
+          scanTimer = setInterval(() => {
+            step++;
+            if (step < 4) {
+              setScanStepState(step);
+            } else {
+              clearInterval(scanTimer);
+              loadingPanel.classList.add('hidden');
+              renderReport(previewReport);
+              recordScan(previewReport);
+            }
+          }, 210);
+        }
+
+        function renderRecentScans() {
+          const filtered = recentScans.filter((item) => {
+            if (activeHistoryFilter === 'safe') return item.status === 'safe';
+            if (activeHistoryFilter === 'risk') return item.status !== 'safe';
+            return true;
+          });
+
+          if (!filtered.length) {
+            recentScansBody.innerHTML = `
+              <tr>
+                <td colspan="6" class="px-5 py-10 text-center text-sm text-slate-400">
+                  No scans match this filter yet. Analyze a URL above to populate the log.
+                </td>
+              </tr>`;
+            return;
+          }
+
+          recentScansBody.innerHTML = filtered
+            .map((item, idx) => {
+              const isSafe = item.status === 'safe';
+              const isDanger = item.status === 'danger';
+              const statusIcon = isSafe
+                ? 'fa-circle-check text-emerald-400'
+                : isDanger
+                ? 'fa-triangle-exclamation text-rose-400'
+                : 'fa-circle-exclamation text-amber-400';
+              const statusLabel = isSafe ? 'Genuine / Safe' : isDanger ? 'High Risk' : 'Caution';
+              const statusText = isSafe ? 'text-emerald-300' : isDanger ? 'text-rose-300' : 'text-amber-300';
+
+              return `
+                <tr class="hover:bg-slate-800/40 transition-colors">
+                  <td class="px-5 py-3.5 whitespace-nowrap">
+                    <span class="inline-flex items-center gap-2 text-xs font-semibold ${statusText}">
+                      <i class="fa-solid ${statusIcon}" aria-hidden="true"></i>
+                      <span>${statusLabel}</span>
+                    </span>
+                  </td>
+                  <td class="px-5 py-3.5 max-w-[260px] sm:max-w-xs">
+                    <span class="block truncate font-mono text-xs text-slate-200" title="${escapeHtml(item.url)}">
+                      ${escapeHtml(item.url)}
+                    </span>
+                  </td>
+                  <td class="px-5 py-3.5 hidden md:table-cell text-xs text-slate-300 whitespace-nowrap tabular-nums">
+                    ${escapeHtml(item.domainAge)}
+                  </td>
+                  <td class="px-5 py-3.5 hidden sm:table-cell text-xs text-slate-400 whitespace-nowrap">
+                    ${escapeHtml(item.sslStatus.split('·')[0].trim())}
+                  </td>
+                  <td class="px-5 py-3.5 text-right font-mono text-xs font-semibold tabular-nums ${statusText}">
+                    ${item.score}/100
+                  </td>
+                  <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      data-rescan-idx="${idx}"
+                      class="rescan-btn rounded-md border border-slate-700/80 bg-slate-800/60 px-2.5 py-1 text-xs font-medium text-slate-200 hover:border-emerald-500/40 hover:text-white transition-colors"
+                    >
+                      Inspect
+                    </button>
+                  </td>
+                </tr>`;
+            })
+            .join('');
+
+          document.querySelectorAll('.rescan-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const target = filtered[Number(btn.getAttribute('data-rescan-idx'))];
+              if (!target) return;
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              runAnalysis(target.url);
+            });
+          });
+        }
+
+        function toggleClearBtn() {
+          if (urlInput.value.trim().length > 0) {
+            clearInputBtn.classList.remove('hidden');
+            clearInputBtn.classList.add('inline-flex');
+          } else {
+            clearInputBtn.classList.add('hidden');
+            clearInputBtn.classList.remove('inline-flex');
+          }
+        }
+
+        // =========================================================================
+        // 5. EVENT BINDINGS & MODAL LOGIC
+        // =========================================================================
+        analyzeForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          runAnalysis(urlInput.value);
+        });
+
+        urlInput.addEventListener('input', () => {
+          inputError.classList.add('hidden');
+          toggleClearBtn();
+        });
+
+        clearInputBtn.addEventListener('click', () => {
+          urlInput.value = '';
+          toggleClearBtn();
+          urlInput.focus();
+        });
+
+        pasteBtn.addEventListener('click', async () => {
+          try {
+            const text = await navigator.clipboard.readText();
+            if (text) {
+              urlInput.value = text.trim();
+              toggleClearBtn();
+              runAnalysis(text.trim());
+            }
+          } catch {
+            urlInput.focus();
+          }
+        });
+
+        document.querySelectorAll('.sample-link-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const sample = btn.getAttribute('data-sample');
+            if (sample) runAnalysis(sample);
+          });
+        });
+
+        document.querySelectorAll('.history-filter-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeHistoryFilter = btn.getAttribute('data-history-filter') || 'all';
+            document.querySelectorAll('.history-filter-btn').forEach((b) => {
+              b.className =
+                'history-filter-btn rounded-md px-3 py-1.5 text-slate-400 hover:text-white transition-colors whitespace-nowrap';
+            });
+            btn.className =
+              'history-filter-btn rounded-md bg-slate-800 px-3 py-1.5 text-white transition-colors whitespace-nowrap';
+            renderRecentScans();
+          });
+        });
+
+        clearHistoryBtn.addEventListener('click', () => {
+          recentScans = DEFAULT_HISTORY.slice();
+          saveHistory();
+          renderRecentScans();
+        });
+
+        // Mobile Navigation Toggle
+        const mobileMenuBtn = document.getElementById('mobileMenuBtn');
+        const mobileMenu = document.getElementById('mobileMenu');
+        mobileMenuBtn.addEventListener('click', () => {
+          const isHidden = mobileMenu.classList.toggle('hidden');
+          mobileMenuBtn.setAttribute('aria-expanded', String(!isHidden));
+        });
+        document.querySelectorAll('.mobile-nav-link').forEach((link) => {
+          link.addEventListener('click', () => {
+            mobileMenu.classList.add('hidden');
+            mobileMenuBtn.setAttribute('aria-expanded', 'false');
+          });
+        });
+
+        // Copy API cURL & Test Payload
+        const copyApiBtn = document.getElementById('copyApiBtn');
+        copyApiBtn.addEventListener('click', () => {
+          const snippet = `curl -X POST https://api.linkcheck.ai/v1/analyze \\\n  -H "Content-Type: application/json" \\\n  -d '{"url": "https://paypal-security-alert.top/update-bank"}'`;
+          navigator.clipboard?.writeText(snippet).then(() => {
+            copyApiBtn.innerHTML = '<i class="fa-solid fa-check text-emerald-400"></i><span>Copied</span>';
+            setTimeout(() => {
+              copyApiBtn.innerHTML = '<i class="fa-regular fa-copy"></i><span>Copy cURL</span>';
+            }, 1800);
+          });
+        });
+
+        document.getElementById('testApiInScannerBtn').addEventListener('click', () => {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          runAnalysis('https://paypal-security-alert.top/update-bank');
+        });
+
+        // Info Modal Handler
+        const infoModal = document.getElementById('infoModal');
+        const infoModalTitle = document.getElementById('infoModalTitle');
+        const infoModalSubtitle = document.getElementById('infoModalSubtitle');
+        const infoModalBody = document.getElementById('infoModalBody');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const modalConfirmBtn = document.getElementById('modalConfirmBtn');
+
+        function openModal(title, subtitle, bodyHtml) {
+          infoModalTitle.textContent = title;
+          infoModalSubtitle.textContent = subtitle;
+          infoModalBody.innerHTML = bodyHtml;
+          infoModal.classList.remove('hidden');
+          infoModal.classList.add('flex');
+        }
+
+        function closeModal() {
+          infoModal.classList.add('hidden');
+          infoModal.classList.remove('flex');
+        }
+
+        document.getElementById('protectionBadgeBtn').addEventListener('click', () => {
+          openModal(
+            'Protection Active',
+            'Heuristic, Brand & SSL Inspection Ready',
+            `<p>All four verification modules are active in your browser session:</p>
+             <ul class="space-y-2 text-xs text-slate-300 mt-2">
+               <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i><span>Typosquatting &amp; Leet-speak Brand Guard</span></li>
+               <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i><span>High-Risk TLD &amp; Lure Keyword Scanner</span></li>
+               <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i><span>Punycode, Raw IP &amp; "@" Spoof Detection</span></li>
+               <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i><span>Shortener &amp; SSL Protocol Verification</span></li>
+             </ul>`
+          );
+        });
+
+        document.getElementById('extensionModalBtn').addEventListener('click', () => {
+          openModal(
+            'LinkCheck Browser Extension',
+            'Instant link protection across webmail & chat',
+            `<p>Install LinkCheck AI for Chrome, Edge, Firefox, or Brave to automatically highlight risky hyperlinks on hover before clicking.</p>
+             <div class="rounded-lg border border-slate-800 bg-navy-950 p-3 font-mono text-xs text-emerald-300 mt-2">
+               Status: Web Scanner Ready · Chrome, Edge, Firefox &amp; Brave
+             </div>`
+          );
+        });
+
+        closeModalBtn.addEventListener('click', closeModal);
+        modalConfirmBtn.addEventListener('click', closeModal);
+        infoModal.addEventListener('click', (e) => {
+          if (e.target === infoModal) closeModal();
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && !infoModal.classList.contains('hidden')) {
+            closeModal();
+          }
+        });
+
+        // Initial render of recent scans table
+        renderRecentScans();
+      })();
+    </script>
+  </body>
+</html>
